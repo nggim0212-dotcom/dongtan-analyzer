@@ -96,6 +96,7 @@
     if (x.room_ok) t.push(["방 조건 충족" + (x.rooms ? " (방" + x.rooms + ")" : ""), "gr"]);
     if (x.size_tag === "97") t.push(["97㎡ 참고", "b"]); else if (x.size_tag === "etc" && !x.user) t.push(["84㎡ 외 " + x.ex + "㎡", "g"]);
     if (x.room_conflict) t.push(["방 수 확인 필요", "o"]);
+    if (x.cap_note) t.push(["필요액 상한 5억 초과 +" + Math.round((x.need - 50000) * 10) / 10 + "만", "r"]);
     if (x.guar) { var A = x.guar.A || {}; t.push([(A.hug ? "HUG 가능" : "HUG 불가") + " · " + (A.sgi ? "SGI 가능" : "SGI 불가"), A.hug || A.sgi ? "g" : "r"]); }
     if (!x.user && !x.mgmt) t.push(["관리비 [미확인] · 2년 금액에 미포함", "g"]);
     if (!x.user && (!x.loan || /미확인/.test(x.loan))) t.push(["융자 [미확인] · 등기부 확인 필요", "g"]);
@@ -129,6 +130,8 @@
     h += "<tr><td>기회비용 포함 2년 합계</td><td>" + won((x.cash2 || 0) + (x.opp2 || 0)) + "</td></tr>";
     h += "<tr><td>처음 필요한 돈(보증금+수수료)</td><td>" + won(x.first) + "</td></tr>";
     h += "<tr><td>2년 필요한 돈(예산 비교)</td><td>" + won(x.need) + "</td></tr>";
+    if (x.cap_note) h += "<tr><td>필요액 상한</td><td><b style=\"color:#c62828\">상한 5억 초과</b> · " + esc(x.cap_note) + "</td></tr>";
+    if (x.movein) h += "<tr><td>입주</td><td>" + esc(x.movein) + " [매물 표기]</td></tr>";
     h += "</table>";
     if (x.items) {
       var ev = x.evidence || {};

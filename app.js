@@ -131,11 +131,28 @@
     h += "<tr><td>2년 필요한 돈(예산 비교)</td><td>" + won(x.need) + "</td></tr>";
     h += "</table>";
     if (x.items) {
-      h += "<h4>종합 점수 " + (x.score != null ? x.score + "점 " + x.grade : "") + " · 항목별 점수와 이유</h4><table>";
-      Object.keys(ITEM).forEach(function (k) { if (x.items[k] != null || k in x.items) h += "<tr><td>" + ITEM[k] + "</td><td>" + (x.items[k] == null ? "[근거 부족]" : x.items[k] + "점") + "</td></tr>"; });
+      var ev = x.evidence || {};
+      h += "<h4>종합 점수 " + (x.score != null ? x.score + "점 " + (x.grade || "") : "") + " · 항목별 점수와 이유</h4>";
+      if (ev.total) h += '<div class="dl">근거 충족 ' + ev.have + "/" + ev.total + "항목 (" + ev.pct + "%)" + (x.grade_cap ? " · " + esc(x.grade_cap) : "") + "</div>";
+      h += "<table>";
+      Object.keys(ITEM).forEach(function (k) {
+        if (x.items[k] == null && !(k in x.items)) return;
+        var miss = x.item_missing && x.item_missing.indexOf(k) >= 0;
+        var cell = (x.items[k] == null ? "[근거 부족]" : x.items[k] + "점");
+        if (miss) cell += " · [근거 부족] 하한 반영";
+        var note = (x.item_notes && x.item_notes[k]) || "";
+        if (note) cell += '<div class="src">' + esc(note) + "</div>";
+        h += "<tr><td>" + ITEM[k] + "</td><td>" + cell + "</td></tr>";
+      });
       h += "</table>";
-      if (x.gap != null) h += '<div class="src">가격 점수: 전세 환산 ' + "대비 6개월 신규 전세 중앙 " + eokS(x.fair_med) + "(n=" + x.fair_n + ") → " + (x.gap > 0 ? "▲" : "▼") + Math.abs(x.gap) + "% · 점수 80−3×괴리% · " + esc(x.price_basis || "") + " 기준</div>";
-      else h += '<div class="src">가격 점수: 12개월 실거래도 3건 미만 [근거 부족] → 나머지 항목으로 계산</div>';
+      if (x.gap != null) h += '<div class="src">가격 점수: 전세 환산 대비 신규 전세 중앙 ' + eokS(x.fair_med) + "(n=" + x.fair_n + ") → " + (x.gap > 0 ? "▲" : "▼") + Math.abs(x.gap) + "% · 점수 80−3×괴리%</div>";
+      h += '<details class="scoreguide"><summary>점수 기준</summary><div class="src">';
+      h += "종합 점수는 아래 8가지를 정해진 비중으로 더한 값입니다. 가격 25, 동탄역 도보 15, 학군 15, 병원 7, 편의(학원·도서관·공원) 8, 주차 7, 보증 안전 15, 연식·층 8입니다. 합이 100입니다.";
+      h += "<br>각 항목은 0~100점입니다. 80점 이상 A, 65점 이상 B, 50점 이상 C, 그 미만 D입니다.";
+      h += "<br>근거가 없는 항목은 빼 버리지 않습니다. 그 항목에 하한 20점을 넣고 그대로 더합니다. 그래서 근거가 비어 있으면 점수가 낮아집니다.";
+      h += "<br>근거가 있는 항목이 절반(4/8)보다 적으면, 점수가 높아도 등급은 C를 넘지 않습니다. 전세보증 가입이 어려우면 등급은 D입니다.";
+      h += "<br>가격은 국토부 실거래(같은 단지, 같은 전용면적, 최근 6개월 신규 전세)와 비교합니다. 3건이 안 되면 12개월, 그래도 부족하면 같은 단지의 비슷한 면적, 그다음 인접 단지를 보태고 그 사실을 위에 적습니다.";
+      h += "</div></details>";
     }
     h += "<!-- 보증보험·등기 -->";
     h += "<h4>보증보험·위험진단</h4>";
@@ -176,7 +193,9 @@
   function card(x, rank, over) {
     var h = '<div class="card' + (over ? " over" : "") + (x.status === "게시 종료 추정" ? " ended" : "") + '" data-id="' + x.id + '">';
     h += '<div class="left">' + (x.plan ? '<img class="plan" src="' + esc(x.plan) + '" alt="평면도" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'noplan\',textContent:\'평면도 없음\'}))"><div class="psrc">출처: ' + esc(x.plan_src || "") + "</div>" : '<div class="noplan">평면도 [미확인]</div>');
-    h += '<div class="grade g' + esc(x.grade) + '">' + esc(x.grade || "—") + '</div><div class="sc">' + (x.score != null ? x.score + "점" : "점수 없음") + "</div></div>";
+    h += '<div class="grade g' + esc(x.grade) + '">' + esc(x.grade || "—") + '</div><div class="sc">' + (x.score != null ? x.score + "점" : "점수 없음") + "</div>";
+    if (x.evidence) h += '<div class="psrc">근거 ' + x.evidence.have + "/" + x.evidence.total + "</div>";
+    h += "</div>";
     h += '<div class="right"><div class="ttl">' + (rank ? rank + "위 · " : "") + esc(x.complex.replace(/^동탄역/, "")) + " " + esc(x.dong || "") + "</div>";
     h += '<div class="sub">' + (x.ex ? "전용 " + x.ex.toFixed(2) + "㎡" : "") + (x.type ? " · " + esc(x.type) : "") + (x.floor ? " · " + esc(String(x.floor).replace(/^\S+동\s*/, "")) : "") + "</div>";
     h += '<div class="sub">' + (x.kind === "전세" ? "전세 " + eok(x.dep) : "보증금 " + eok(x.dep) + " / 월 " + x.rent + "만") + "</div>";

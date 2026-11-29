@@ -63,6 +63,7 @@
     if (S.kind !== "전체" && x.kind !== S.kind) return false;
     if (!inBand(x)) return false;
     if (S.room === "ok" && !x.room_ok) return false;
+    if (S.room === "dress" && !x.dress_ok) return false;
     if (S.area === "84" && x.size_tag !== "84") return false;
     if (S.area === "84+97" && x.size_tag === "etc") return false;
     var rent = +x.rent || 0;
@@ -94,6 +95,8 @@
     if (x.stale) t.push(["수집 실패 · 이전 자료", "o"]);
     if (!x.room_ok && !x.user) t.push(["희망 외: " + (x.rooms ? "방 " + x.rooms + "개" : "방 수 미확인"), "g"]);
     if (x.room_ok) t.push(["방 조건 충족" + (x.rooms ? " (방" + x.rooms + ")" : ""), "gr"]);
+    if (x.dress_ok) t.push(["방3+드레스룸 충분", "gr"]);
+    else if (x.dress_state === "미확인" && !x.user) t.push(["드레스룸 미확인", "g"]);
     if (x.size_tag === "97") t.push(["97㎡ 참고", "b"]); else if (x.size_tag === "etc" && !x.user) t.push(["84㎡ 외 " + x.ex + "㎡", "g"]);
     if (x.room_conflict) t.push(["방 수 확인 필요", "o"]);
     if (x.cap_note) t.push(["필요액 상한 5억 초과 +" + Math.round((x.need - 50000) * 10) / 10 + "만", "r"]);
@@ -184,6 +187,7 @@
     h += "<tr><td>면적</td><td>" + (x.ex ? "전용 " + x.ex.toFixed(2) + "㎡" : "[미확인]") + (x.supply ? " · 공급 " + (+x.supply).toFixed(2) + "㎡" : "") + (x.type ? " · " + esc(x.type) + "타입" : "") + "</td></tr>";
     h += "<tr><td>층</td><td>" + esc(x.floor || "[미확인]") + "</td></tr>";
     h += "<tr><td>방 · 욕실</td><td>" + esc(x.rooms_label || ((x.rooms != null ? "방 " + x.rooms + "개" : "방 수 [미확인]") + (x.baths != null ? " · 욕실 " + x.baths + "개" : ""))) + (x.baths != null && x.rooms_label && x.rooms_label.indexOf("욕실") < 0 ? " · 욕실 " + x.baths + "개" : "") + "</td></tr>";
+    h += "<tr><td>드레스룸</td><td>" + esc(x.dress_label || (x.dress_ok ? "방3+드레스룸 충분" : (x.dress_state === "미확인" ? "미확인" : (x.dress_state || "미확인")))) + "</td></tr>";
     h += "<tr><td>동탄역 도보</td><td>" + (x.walk != null ? x.walk + "분" : "[미확인]") + "</td></tr>";
     if (x.broker) h += "<tr><td>중개사</td><td>" + esc(x.broker) + "</td></tr>";
     if (x.confirm) h += "<tr><td>네이버 확인일</td><td>" + esc(x.confirm) + "</td></tr>";
@@ -279,7 +283,8 @@
     if (depSelected()) bits.push("매물 보증금 " + depLabel());
     if (S.fund !== "전체") bits.push("내가 낼 보증금 " + fundLabel());
     var leadBit = bits.length ? bits.join(", ") + " 기준으로, " : "";
-    var h = '<div class="wrap"><h1>부동산 매물 분석기</h1><div class="lead">동탄역 9개 단지 전·월세 ' + list().length + "건 · 대출 없이, " + esc(leadBit) + esc(sortName.replace(" 순", "")) + " 순</div>";
+    var ncx = 0, seenCx = {}; list().forEach(function (x) { if (x.cx && !seenCx[x.cx]) { seenCx[x.cx] = 1; ncx++; } });
+    var h = '<div class="wrap"><h1>부동산 매물 분석기</h1><div class="lead">동탄역 ' + ncx + "개 단지 전·월세 " + list().length + "건 · 대출 없이, " + esc(leadBit) + esc(sortName.replace(" 순", "")) + " 순</div>";
     h += '<div class="concl"><b>결론</b>' + (leadBit ? " " + esc(bits.join(" · ")) : "") + (top ? " · 1위 " + esc(top.complex.replace(/^동탄역/, "")) + " " + esc(top.dong || "") + " · 2년 " + eokS(Math.round(top.cash2)) + "원" : " · 조건 안 매물 없음") + "</div>";
     h += '<div class="tabs"><span class="tab on">전·월세</span><a class="tab" href="legacy/index.html#buy" data-go="legacy/index.html#buy">매매</a><a class="tab" href="legacy/index.html#sell" data-go="legacy/index.html#sell">매도</a></div><hr>';
     h += '<details class="add"><summary>매물 추가 (직접 입력)</summary><div class="form">' +
@@ -295,7 +300,7 @@
     h += '<div class="hint">매물의 보증금 금액대로 나눕니다.</div>';
     h += '<div class="row fund"><b>내가 낼 보증금</b>' + chip("전체", S.fund === "전체", 'data-fund="전체"') + chip("5억 이하", S.fund === "le50", 'data-fund="le50"') + chip("5억 이상", S.fund === "gt50", 'data-fund="gt50"') + "</div>";
     h += '<div class="hint">내가 보증금으로 낼 수 있는 돈 5억 기준으로 나눕니다.</div>';
-    h += '<div class="row"><b>방 조건</b>' + chip("전체", S.room === "전체", 'data-room="전체"') + chip("방4 또는 방3+알파룸", S.room === "ok", 'data-room="ok"') + "</div>";
+    h += '<div class="row"><b>방 조건</b>' + chip("전체", S.room === "전체", 'data-room="전체"') + chip("방4 또는 방3+알파룸", S.room === "ok", 'data-room="ok"') + chip("방3+드레스룸 충분", S.room === "dress", 'data-room="dress"') + "</div>";
     h += '<div class="row"><b>면적</b>' + chip("84㎡ 기준", S.area === "84", 'data-area="84"') + chip("84㎡ + 97㎡ 참고", S.area === "84+97", 'data-area="84+97"') + chip("모든 면적", S.area === "all", 'data-area="all"') + "</div>";
     h += '<div class="row"><b>월세</b>' + chip("전체", S.rentlim === "전체", 'data-rentlim="전체"') + chip("200만 원 이하", S.rentlim === "le200", 'data-rentlim="le200"') + chip("200만 원 초과", S.rentlim === "gt200", 'data-rentlim="gt200"') + "</div>";
     h += '<div class="cnt">' + live.length + "건" + (ended.length ? " · 게시 종료 추정 " + ended.length + "건" : "") + "</div>";
@@ -305,7 +310,7 @@
     h += '<div class="foot"><div class="upd">마지막 갱신 ' + esc(M.listings_updated || M.built_at) + "</div>" +
       "<div>매물: " + esc(M.listings_source || "네이버 부동산 자동 수집") + (nv ? " · 이번 수집 " + esc(nv) : "") + "</div>" +
       "<div>" + esc(molitLine()) + "</div>" +
-      "<div>적정가: " + esc(M.fair_rule) + "</div><div>점수: " + esc(M.score_rule) + "</div><div>화면 생성 " + esc(M.built_at) + " · " + esc(M.mode) + "</div></div></div>";
+      "<div>적정가: " + esc(M.fair_rule) + "</div>" + (M.dress_rule ? "<div>드레스룸: " + esc(M.dress_rule) + "</div>" : "") + "<div>점수: " + esc(M.score_rule) + "</div><div>화면 생성 " + esc(M.built_at) + " · " + esc(M.mode) + "</div></div></div>";
     var y = window.pageYOffset || document.documentElement.scrollTop || 0;
     document.getElementById("root").innerHTML = h;
     window.scrollTo(0, y);

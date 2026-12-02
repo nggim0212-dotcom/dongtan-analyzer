@@ -79,14 +79,57 @@
   function chip(label, on, attr) { return '<button type="button" class="chip' + (on ? " on" : "") + '" ' + attr + ">" + (on ? "✓ " : "") + esc(label) + "</button>"; }
   function fairBox(f, big) {
     if (!f) return "";
-    var h = '<div class="fair ' + f.color + (big ? " big" : "") + '"><div class="ft">' + esc(f.title) + (f.n ? ' <span class="fn">· 실거래 ' + f.n + "건" + (f.latest ? " · 최근 " + md(f.latest) : "") + "</span>" : "") + "</div>";
+    var h = '<div class="fair ' + f.color + (big ? " big" : "") + '"><div class="ft">' + esc(f.title) + (f.badge ? ' <span class="fj">' + esc(f.badge) + "</span>" : "") + (f.n && !f.badge ? ' <span class="fn">· 실거래 ' + f.n + "건" + (f.latest ? " · 최근 " + md(f.latest) : "") + "</span>" : "") + "</div>";
     if (f.basis === "12개월") h += '<div class="fb">12개월 기준</div>';
     h += '<div class="fm">' + esc(f.main) + "</div>";
+    if (f.sub) h += '<div class="fx fsub">' + esc(f.sub) + "</div>";
     if (f.ask) h += '<div class="fa">' + esc(f.ask) + "</div>";
     if (f.verdict) h += '<div class="fv"><span>' + esc(f.verdict) + "</span></div>";
-    if (f.refs && f.refs.length) h += '<div class="fx">참고 거래(12개월, 같은 단지·면적): ' + esc(f.refs.join(" · ")) + "</div>";
+    if (f.mach) h += '<div class="fx">같은 타입' + (f.mach.label ? "(" + esc(f.mach.label) + ")" : "") + " 직접 환산 " + esc(f.mach.main) + (f.mach.n ? " (" + f.mach.n + "건" + (f.mach.latest ? " · 최근 " + md(f.mach.latest) : "") + ")" : "") + "</div>";
+    if (f.refs && f.refs.length && !f.conv) h += '<div class="fx">참고 거래(12개월, 같은 단지·면적): ' + esc(f.refs.join(" · ")) + "</div>";
     if (big && f.basis_note) h += '<div class="fx">' + esc(f.basis_note) + "</div>";
     if (big && f.note) h += '<div class="fx">' + esc(f.note) + "</div>";
+    return h + "</div>";
+  }
+  // 월세 보증금 환산 설명(상세). 기준 보증금·식·전환율·출처·거래 목록·[판단] 범위·HUG 상한.
+  function mm(v) { return Math.round(v); }
+  function convDeal(u) {
+    var t = md(u.d) + " " + u.fl + "층 " + eokS(u.dep) + "/" + u.rent + "만 → " + (Math.round(u.cv * 10) / 10) + "만";
+    if (u.uncertain) t += " (환산 불확실 · 원값 " + u.rent + "만과 20% 이상 차이)";
+    if (u.reason) t += " — " + u.reason;
+    return t;
+  }
+  function convDetail(f) {
+    var c = f.conv; if (!c) return "";
+    var base = eokS(c.base), pct = (c.rate * 100).toFixed(2).replace(/0$/, "");
+    var h = '<div class="cv"><h4>보증금 ' + base + " 기준으로 환산한 이유</h4>";
+    h += '<div class="dl">보증금이 높으면 월세가 낮아지고 낮으면 높아집니다. 이 카드는 다른 거래의 월세를 보증금 ' + base + "에 맞춰 다시 계산했습니다. 보증금이 1억 다르면 월세는 약 " + mm(c.per_eok) + "만 원 차이로 계산합니다(연 " + pct + "%). 거래가 적으면 참고용입니다.</div>";
+    h += '<div class="src">식: 환산 월세 = 월세 + (거래 보증금 − ' + base + ") × 연 " + pct + "% ÷ 12 (만원). 기준 보증금 " + base + "은 이 매물의 호가 보증금입니다.</div>";
+    h += '<div class="src">전환율 연 ' + pct + "% · 출처 " + esc(c.src) + " · 민감도 " + (c.rate_lo * 100).toFixed(1) + "~" + (c.rate_hi * 100).toFixed(1) + "%" + (c.range_sens ? ": 환산 범위 " + mm(c.range_sens[0]) + "~" + mm(c.range_sens[1]) + "만" : "") + "</div>";
+    h += '<div class="src">사용 거래: 같은 면적(전용 ' + c.area.toFixed(2) + "㎡, 소수 둘째 자리 절사 기준) · 신규 · 계약기간 12개월 이상 · 중복 제외 · 보증금 차 ±1.5억 이내만 범위에 씁니다" + (f.basis ? " · 기준 기간 " + esc(f.basis === "근거 부족" ? "12개월(근거 부족)" : f.basis) : "") + "</div>";
+    if (c.used && c.used.length) h += '<div class="dl"><b>환산에 쓴 거래 ' + c.used.length + "건</b> " + esc(c.used.map(convDeal).join(" · ")) + "</div>";
+    else h += '<div class="dl"><b>환산에 쓴 거래</b> 없음 [근거 부족]</div>';
+    if (c.used && c.used.length && c.used.length < 3) h += '<div class="src">환산 거래가 3건 미만이라 범위 대신 개별 값만 보입니다 · 참고만</div>';
+    if (c.ref && c.ref.length) h += '<div class="dl"><b>참고 줄(보증금 차 1.5~3억, 범위에는 안 씀)</b> ' + esc(c.ref.map(convDeal).join(" · ")) + "</div>";
+    if (c.excl && c.excl.length) h += '<details class="scoreguide"><summary>제외한 같은 면적 거래 ' + c.excl.length + "건</summary><div class=\"src\">" + esc(c.excl.map(convDeal).join(" · ")) + "</div></details>";
+    var jr = f.jeonse_ref;
+    if (jr) {
+      if (jr.lo != null) h += '<div class="dl"><b>전세 환산(참고)</b> 같은 면적 6개월 신규 전세 ' + jr.n + "건 중앙 " + eokS(jr.med) + " → 월 " + mm(jr.lo) + "~" + mm(jr.hi) + "만 (전환율 4.5~5.5%, 5.11%에서 " + mm(jr.mid) + "만). 헤드라인에는 쓰지 않았습니다.</div>";
+      else h += '<div class="src">전세 환산(참고): 같은 면적 6개월 신규 전세 ' + jr.n + "건(3건 이상일 때만 표시)</div>";
+    }
+    var j = f.judge;
+    if (j) {
+      h += '<h4>[판단] 범위와 보증금별 비교</h4>';
+      h += '<div class="dl">위 헤드라인 ' + base + " 기준 " + j.base_range[0] + "~" + j.base_range[1] + "만은 기계 계산이 아니라 [판단]입니다. 같은 타입(" + esc(j.label) + ") 직접 환산만으로는 " + esc(f.mach ? f.mach.main : "") + (f.mach && f.mach.n ? "(" + f.mach.n + "건)" : "") + "입니다. " + esc(j.note || "") + "</div>";
+      h += '<div class="src">출처 ' + esc(j.src) + " · " + esc(j.verify || "") + "</div>";
+      h += '<table class="cvt"><tr><td><b>보증금</b></td><td><b>[판단] 월세</b></td><td><b>HUG 월세 상한</b></td></tr>';
+      j.tiers.forEach(function (t) { h += "<tr><td>" + eokS(t.dep) + (t.dep === c.base ? " (이 매물)" : "") + "</td><td>약 " + t.lo + "~" + t.hi + "만</td><td>" + t.hug + "만</td></tr>"; });
+      h += "</table>";
+      h += '<div class="src">HUG 월세 상한 = (7억 − 보증금) × 6.5% ÷ 12 · ' + esc(j.hug_src) + ".";
+      if (j.base_range[0] + j.shift > j.hug_this) h += " 이 [판단] 범위는 이 매물 보증금의 HUG 월세 상한(약 " + mm(j.hug_this) + "만)보다 높습니다. 보증 가능 여부는 별도 확인이 필요합니다.";
+      h += "</div>";
+    }
+    if (f.judge_na) h += '<div class="src">' + esc(f.judge_na) + "</div>";
     return h + "</div>";
   }
   function tags(x) {
@@ -112,7 +155,8 @@
     var h = '<div class="det">';
     h += fairBox(x.fair, true);
     var f = x.fair || {};
-    if (f.deals_w && f.deals_w.length) h += '<div class="dl"><b>최근 월세 실거래(신규, 전용 ' + f.band[0] + "~" + f.band[1] + "㎡)</b> " + esc(f.deals_w.join(" · ")) + "</div>";
+    h += convDetail(f);
+    if (f.deals_w && f.deals_w.length) h += '<div class="dl"><b>' + (f.conv ? '같은 면적대 월세 실거래(타입 섞임, 환산 전 원값·참고, 전용 ' : '최근 월세 실거래(신규, 전용 ') + f.band[0] + "~" + f.band[1] + "㎡)</b> " + esc(f.deals_w.join(" · ")) + "</div>";
     if (f.deals_j && f.deals_j.length) h += '<div class="dl"><b>최근 전세 실거래(신규)</b> ' + esc(f.deals_j.join(" · ")) + "</div>";
     if (f.sale_line) h += '<div class="dl"><b>매매</b> ' + esc(f.sale_line) + (f.deals_s && f.deals_s.length ? " — " + esc(f.deals_s.slice(0, 5).join(" · ")) : "") + "</div>";
     if (!((f.deals_w && f.deals_w.length) || (f.deals_j && f.deals_j.length) || f.sale_line)) h += '<div class="dl"><b>실거래</b> [근거 부족]</div>';

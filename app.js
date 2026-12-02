@@ -120,7 +120,16 @@
     var j = f.judge;
     if (j) {
       h += '<h4>[판단] 범위와 보증금별 비교</h4>';
-      h += '<div class="dl">위 헤드라인 ' + base + " 기준 " + j.base_range[0] + "~" + j.base_range[1] + "만은 기계 계산이 아니라 [판단]입니다. 같은 타입(" + esc(j.label) + ") 직접 환산만으로는 " + esc(f.mach ? f.mach.main : "") + (f.mach && f.mach.n ? "(" + f.mach.n + "건)" : "") + "입니다. " + esc(j.note || "") + "</div>";
+      var same = j.base === c.base, mtxt = esc(f.mach ? f.mach.main : "") + (f.mach && f.mach.n ? "(" + f.mach.n + "건)" : "");
+      if (same) h += '<div class="dl">위 헤드라인 ' + base + " 기준 " + j.base_range[0] + "~" + j.base_range[1] + "만은 기계 계산이 아니라 [판단]입니다. 같은 타입(" + esc(j.label) + ") 직접 환산만으로는 " + mtxt + "입니다. " + esc(j.note || "") + "</div>";
+      else {
+        // 기준 보증금(j.base)과 이 매물 보증금(c.base)이 다른 카드: 어느 숫자가 어느 보증금 기준인지 분리해 적는다.
+        var jbase = eokS(j.base), jr2 = f.jeonse_ref;
+        h += '<div class="dl">기준 보증금(' + jbase + ") 범위 " + j.base_range[0] + "~" + j.base_range[1] + "만을 이 매물 보증금(" + base + ")에 맞춰 환산한 값이 위 헤드라인 " + esc(f.main) + "입니다. 이 범위는 기계 계산이 아니라 [판단]입니다. 이 매물 보증금(" + base + ") 기준으로 같은 타입(" + esc(j.label) + ") 직접 환산만으로는 " + mtxt + "입니다. ";
+        h += "[판단] 근거는 기준 보증금(" + jbase + ") 기준입니다: " + esc(j.note || "");
+        if (jr2 && jr2.lo != null) h += " 이 매물 보증금(" + base + ") 기준 전세 환산은 월 " + mm(jr2.lo) + "~" + mm(jr2.hi) + "만입니다(위 '전세 환산(참고)' 줄).";
+        h += "</div>";
+      }
       h += '<div class="src">출처 ' + esc(j.src) + " · " + esc(j.verify || "") + "</div>";
       h += '<table class="cvt"><tr><td><b>보증금</b></td><td><b>[판단] 월세</b></td><td><b>HUG 월세 상한</b></td></tr>';
       j.tiers.forEach(function (t) { h += "<tr><td>" + eokS(t.dep) + (t.dep === c.base ? " (이 매물)" : "") + "</td><td>약 " + t.lo + "~" + t.hi + "만</td><td>" + t.hug + "만</td></tr>"; });

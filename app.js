@@ -277,7 +277,7 @@
     h += '<div class="cap">2년 실제 현금지출' + (S.sort === "opp" ? "+기회비용" : "") + " · 기회비용 포함 시 " + won(x.cash2 + x.opp2) + " · 처음 필요한 돈 " + eokS(Math.round(x.first)) + (x.walk != null ? " · 역 도보 " + x.walk + "분" : "") + "</div>";
     h += '<div class="tags">' + tags(x) + "</div>";
     h += '<div class="btns">' + (x.url ? '<a class="nb" href="' + esc(x.url) + '" target="_blank" rel="noopener">네이버에서 보기</a>' : "") + (x.cxurl ? '<a class="nb" href="' + esc(x.cxurl) + '" target="_blank" rel="noopener">단지 보기</a>' : "") + "</div>";
-    h += '<div class="seen">' + esc(x.status === "게시 중" ? "게시 중 확인 " + md(x.last_seen) + (x.confirm ? " · 네이버 확인일 " + md(x.confirm) : "") : (x.seen_note || x.status)) + "</div>";
+    h += '<div class="seen">' + esc(x.link_ended && x.status === "게시 중" ? "네이버에서 종료된 매물 (" + md(x.link_ended) + " 확인)" + (x.confirm ? " · 마지막 네이버 확인일 " + md(x.confirm) : "") + " · 같은 집은 단지 보기에서 확인" : x.status === "게시 중" ? "게시 중 확인 " + md(x.last_seen) + (x.confirm ? " · 네이버 확인일 " + md(x.confirm) : "") : (x.seen_note || x.status)) + "</div>";
     h += '<button type="button" class="more" data-open="' + x.id + '">상세 ›</button>';
     return h + "</div></div>";
   }
